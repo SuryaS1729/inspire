@@ -1,98 +1,133 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { AddInspirationSheet } from '@/components/add-inspiration-sheet';
+import { FAB } from '@/components/fab';
+import { InspirationCard } from '@/components/inspiration-card';
+import { MasonryGrid } from '@/components/masonry-grid';
+import { Palette, Spacing } from '@/constants/theme';
+import { useCollections, useInspirations } from '@/hooks/use-database';
+import { Inspiration } from '@/lib/database';
+import React, { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const insets = useSafeAreaInsets();
+  const { inspirations, loading, refresh, add } = useInspirations();
+  const { collections, add: addCollection, refresh: refreshCollections } = useCollections();
+  const [showAddSheet, setShowAddSheet] = useState(false);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const handleAddInspiration = async (
+    collectionId: number,
+    type: Inspiration['type'],
+    content: string,
+    title?: string,
+    thumbnailUri?: string,
+    metadata?: object
+  ) => {
+    await add(collectionId, type, content, title, thumbnailUri, metadata);
+    await refreshCollections();
+  };
+
+  const handleCreateCollection = async (name: string, color: string) => {
+    const id = await addCollection(name, undefined, color);
+    return id;
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.title}>Inspire</Text>
+        <Text style={styles.subtitle}>Your creative collection</Text>
+      </View>
+
+      {/* Content */}
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Palette.primary} />
+        </View>
+      ) : inspirations.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyIcon}>✨</Text>
+          <Text style={styles.emptyTitle}>No inspirations yet</Text>
+          <Text style={styles.emptySubtitle}>
+            Tap the + button to add your first inspiration
+          </Text>
+        </View>
+      ) : (
+        <MasonryGrid
+          data={inspirations}
+          keyExtractor={(item) => item.id}
+          renderItem={(item, width) => (
+            <InspirationCard
+              inspiration={item}
+              width={width}
+              onPress={() => {
+                // TODO: Open detail view
+              }}
+            />
+          )}
+        />
+      )}
+
+      {/* FAB */}
+      <FAB onPress={() => setShowAddSheet(true)} />
+
+      {/* Add Inspiration Sheet */}
+      <AddInspirationSheet
+        visible={showAddSheet}
+        onClose={() => setShowAddSheet(false)}
+        collections={collections}
+        onAdd={handleAddInspiration}
+        onCreateCollection={handleCreateCollection}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+  header: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: Palette.textPrimary,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: Palette.textSecondary,
+    marginTop: Spacing.xs,
+  },
+  loadingContainer: {
+    flex: 1,
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xl,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  emptyIcon: {
+    fontSize: 48,
+    marginBottom: Spacing.md,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: Palette.textPrimary,
+    marginBottom: Spacing.sm,
+  },
+  emptySubtitle: {
+    fontSize: 16,
+    color: Palette.textSecondary,
+    textAlign: 'center',
   },
 });
